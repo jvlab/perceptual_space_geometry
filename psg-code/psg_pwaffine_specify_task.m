@@ -1,7 +1,7 @@
 %psg_pwaffine_specify_task: run psg_geomodels_fit on task consensus files, with fixed cutplanes for pwaffine model
-%looks at only the 4-dim model, steps through the four possible cutplanes
+%steps through the cutplanes orthogonal to the coordinate axes, or orthogonal to the axes' trajectory in in the model
 %
-%  See also:  PSG_NATCOORDS, RS_GEOFIT, RS_XFORM_APPLY.
+%  See also:  PSG_NATCOORDS, RS_GEOFIT, RS_XFORM_APPLY, PSG_PWAFFINE_SPECIFY_TASK_RUN.
 %
 % 30 Nov26: change cutplanes to be defined by natural coordinates
 %
