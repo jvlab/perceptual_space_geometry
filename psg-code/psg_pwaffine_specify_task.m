@@ -89,6 +89,11 @@ for cut_axis=1:cut_axis_max
     [rs,xs,aux_out]=rs_geofit(data_in,data_out,aux);
     results_cut{cut_axis}=rs{1}.gf;
 end
+disp('   ');
+disp('reference (output) dataset');
+disp(data_out.sets{1}.label);
+disp('adjusted (input) dataset')
+disp(data_in.sets{1}.label);
 disp(sprintf('if_nat=%1.0f, dim_model=%1.0f: examining cut axis %2.0f in %s',if_nat,dim_model,cut_axis,opts_read_used_ref{1}.setup_fullname));
 mod_af=strmatch('affine_offset',aux.opts_geof.model_list,'exact'); %pointer to affine
 mod_pw=strmatch('pwaffine',aux.opts_geof.model_list,'exact'); %pointer to pwaffine
