@@ -7,7 +7,7 @@
 %
 dim_model=getinp('dimension to analyze','d',[1 7],4);
 if_nat=getinp('1 to use natural coords for cutplanes','d',[0 1]);
-nparams=4; %number of texture params
+nparams=getinp('number of parameters','d',[1 10],4);
 %
 if ~exist('ref_file') ref_file='psg_data/bgca3pt_coords_6subjs_consensus.mat'; end
 if ~exist('adj_file') adj_file=ref_file; end
@@ -59,8 +59,11 @@ aux.opts_geof.dimpairs_list=[dim_model dim_model];
 %aux.opts_geof.model_list={'procrustes_noscale_offset','procrustes_scale_offset','affine_offset','projective','pwaffine'};
 aux.opts_geof.model_list={'procrustes_noscale_offset','procrustes_scale_offset','affine_offset','pwaffine'};
 aux.opts_geof.nshuffs=nshuffs;
-aux.opts_geof.vcut_specified={[1],[1 0],[1 0 0],[0 0 0 1]}; %change last entry to [0 1 0 0], etc, to cut on other axes
-aux.opts_geof.acut_specified={0,0,0,0}; %all cuts at 0
+for k=1:dim_model
+    aux.opts_geof.vcut_specified{k}=double(k==[1:k]); % {[1],[1 0],[1 0 0],[0 0 0 1]}; %change last entry to [0 1 0 0], etc, to cut on other axes
+    aux.opts_geof.acut_specified{k}=0;
+end
+
 %aux.opts_geof
 disp('*****************');
 results_cut=cell(1,dim_model);
@@ -71,13 +74,16 @@ switch if_nat
         cut_axis_max=nparams;
 end
 normal_vecs=zeros(cut_axis_max,dim_model);
+labels=cell(1,cut_axis_max);
 for cut_axis=1:cut_axis_max
     disp(sprintf('if_nat=%1.0f, dim_model=%1.0f: examining cut axis %2.0f in %s',if_nat,dim_model,cut_axis,opts_read_used_ref{1}.setup_fullname));
     switch if_nat
         case 0
             normal_vecs(cut_axis,:)=double([1:dim_model]==cut_axis);
+            labels{cut_axis}=[];
         case 1
             normal_vecs(cut_axis,:)=natcoords.tangents(cut_axis,:);
+            labels{cut_axis}=natcoords.labels{cut_axis};
     end
     aux.opts_geof.vcut_specified{dim_model}=normal_vecs(cut_axis,:); %set cut dimension orthogonal to the cut axis
     [rs,xs,aux_out]=rs_geofit(data_in,data_out,aux);
@@ -90,6 +96,6 @@ for cut_axis=1:cut_axis_max
     s=results_cut{cut_axis}{dim_model,dim_model};
     disp('normal vector specified:')
     disp(normal_vecs(cut_axis,:));
-    disp(sprintf('cut on dim %3.0f: d (affine) %7.5f d (pwaffine, cut specified) %7.5f counts %3.0f of %3.0f',...
-        cut_axis,s.d(mod_af),s.d(mod_pw),s.surrogate_count(mod_pw,mod_af,1),aux.opts_geof.nshuffs));
+    disp(sprintf('cut on dim %3.0f %s:  d (affine) %7.5f d (pwaffine, cut specified) %7.5f counts %3.0f of %3.0f',...
+        cut_axis,labels{cut_axis},s.d(mod_af),s.d(mod_pw),s.surrogate_count(mod_pw,mod_af,1),aux.opts_geof.nshuffs));
 end
