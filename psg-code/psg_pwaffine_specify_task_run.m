@@ -1,4 +1,5 @@
 %psg_pwaffine_specify_task_run:  automated version of psg_pwaffine_specify_task
+% and adds comparison of procrustes, scaled procrustes, and affine models
 %
 %  See also:  PSG_NATCOORDS, RS_GEOFIT, RS_XFORM_APPLY, PSG_PWAFFINE_SPECIFY_TASK.
 %
@@ -155,17 +156,36 @@ for icoord_set=1:ncoord_sets
                 results_cut{cut_axis}=rs{1}.gf;
             end
             %summarize
+            mod_pn=strmatch('procrustes_noscale_offset',aux.opts_geof.model_list,'exact'); %pointer to procrustes_noscale_offset
+            mod_ps=strmatch('procrustes_scale_offset',aux.opts_geof.model_list,'exact'); %pointer to procrustes_scale_offset
             mod_af=strmatch('affine_offset',aux.opts_geof.model_list,'exact'); %pointer to affine
             mod_pw=strmatch('pwaffine',aux.opts_geof.model_list,'exact'); %pointer to pwaffine
             for cut_axis=1:cut_axis_max
                 disp(cat(2,sprintf('cut on dim %3.0f, normal vector specified:',cut_axis),'  ',sprintf('%7.4f ',normal_vecs(cut_axis,:))));
             end
+            %procrustes scale affine vs procrustes noscale
+            for cut_axis=1:1
+                rc=results_cut{cut_axis}{dim_model,dim_model};
+                surr_mean=mean(rc.d_shuff(mod_ps,:,mod_pn,1));
+                surr_quantile_05=quantile(rc.d_shuff(mod_ps,:,mod_pn,1),.05);
+                disp(sprintf('                        d (noscal) %7.5f d (scaled,  cut irrelevant) %7.5f surrogate mean %7.5f counts %5.0f of %5.0f quantile_05 %7.5f',...
+                    rc.d(mod_pn),rc.d(mod_ps),surr_mean,rc.surrogate_count(mod_ps,mod_pn,1),aux.opts_geof.nshuffs,surr_quantile_05));
+            end
+            %affine vs procrustes_scale
+            for cut_axis=1:1
+                rc=results_cut{cut_axis}{dim_model,dim_model};
+                surr_mean=mean(rc.d_shuff(mod_af,:,mod_ps,1));
+                surr_quantile_05=quantile(rc.d_shuff(mod_af,:,mod_ps,1),.05);
+                disp(sprintf('                        d (scaled) %7.5f d (affine,  cut irrelevant) %7.5f surrogate mean %7.5f counts %5.0f of %5.0f quantile_05 %7.5f',...
+                    rc.d(mod_ps),rc.d(mod_af),surr_mean,rc.surrogate_count(mod_af,mod_ps,1),aux.opts_geof.nshuffs,surr_quantile_05));
+            end
+            %piecwise affine vs affine
             for cut_axis=1:cut_axis_max
-                surr=results_cut{cut_axis}{dim_model,dim_model};
-                surr_mean=mean(surr.d_shuff(mod_pw,:,mod_af,1));
-                surr_quantile_05=quantile(surr.d_shuff(mod_pw,:,mod_af,1),.05);
-                disp(sprintf('cut on dim %3.0f %s:  d (affine) %7.5f d (pwaffine, cut specified) %7.4f surrogate mean %7.5f counts %5.0f of %5.0f quantile_05 %7.5f',...
-                    cut_axis,labels{cut_axis},surr.d(mod_af),surr.d(mod_pw),surr_mean,surr.surrogate_count(mod_pw,mod_af,1),aux.opts_geof.nshuffs,surr_quantile_05));
+                rc=results_cut{cut_axis}{dim_model,dim_model};
+                surr_mean=mean(rc.d_shuff(mod_pw,:,mod_af,1));
+                surr_quantile_05=quantile(rc.d_shuff(mod_pw,:,mod_af,1),.05);
+                disp(sprintf('cut on dim %3.0f %s:  d (affine) %7.5f d (pwaffine, cut specified) %7.5f surrogate mean %7.5f counts %5.0f of %5.0f quantile_05 %7.5f',...
+                    cut_axis,labels{cut_axis},rc.d(mod_af),rc.d(mod_pw),surr_mean,rc.surrogate_count(mod_pw,mod_af,1),aux.opts_geof.nshuffs,surr_quantile_05));
             end
        end %isubj
     end %task pair
