@@ -1,0 +1,158 @@
+function [errs,trs,details,opts_used]=psg_geomodels_compose_check(opts)
+%
+if nargin==0
+    opts=struct;
+end
+opts=filldefault(opts,'comp_class','affine');
+opts=filldefault(opts,'if_frozen',1);
+opts=filldefault(opts,'npts',20);
+opts=filldefault(opts,'max_dim',6)
+opts=filldefault(opts,'dimlist_w',1:opts.max_dim);
+opts=filldefault(opts,'dimlist_x',1:opts.max_dim);
+opts=filldefault(opts,'dimlist_y',1:opts.max_dim);
+opts=filldefault(opts,'dimlist_z',1:opts.max_dim);
+opts=filldefault(opts,'max_cuts',3);
+opts_used=opts;
+%
+errs=struct;
+trs=struct;
+comp_class=opts.comp_class;
+npts=opts.npts;
+dimlist_w=opts.dimlist_w;
+dimlist_x=opts.dimlist_x;
+dimlist_y=opts.dimlist_y;
+dimlist_z=opts.dimlist_z;
+max_cuts=opts.max_cuts;
+if_frozen=opts.if_frozen;
+%
+if (if_frozen~=0) 
+    rng('default');
+    if (if_frozen<0)
+        rand(1,abs(if_frozen));
+    end
+else
+    rng('shuffle');
+end
+%
+%data
+w_all=randn(npts,max(dimlist_w));
+%pre- and post- transforms: always one model class
+trs.pre=psg_transforms_make(dimlist_w,dimlist_x,opts.comp_class,0);
+trs.post=psg_transforms_make(dimlist_y,dimlist_z,opts.comp_class,0);
+%main transform
+model_classes={'mean','procrustes','affine','projective','pwaffine','pwprojective'};
+n_models=length(model_classes)+2*(max_cuts-1);
+%
+trs.main_names=cell(1,n_models);
+trs.main_models=cell(1,n_models);
+%
+imodel=0;
+for iclass=1:length(model_classes)
+    npw=0;
+    if contains(model_classes{iclass},'pw')
+        npw=max_cuts;
+    end
+    for ipw=min(npw,1):npw
+        model_string=sprintf('%s, npw=%1.0f',model_classes{iclass},ipw);
+        imodel=imodel+1;
+        trs.main_names{imodel}=model_string;
+        trs.main_models{imodel}=psg_transforms_make(dimlist_x,dimlist_y,model_classes{iclass},ipw);
+    end
+end
+%
+%carry out each transformation
+%
+n_dimcombs=length(dimlist_w);
+details=cell(n_models,n_dimcombs);
+for dim_ptr=1:length(dimlist_w)
+    dimw=dimlist_w(dim_ptr);
+    dimx=dimlist_x(dim_ptr);
+    dimy=dimlist_y(dim_ptr);
+    dimz=dimlist_z(dim_ptr);
+    for imodel=1:n_models
+        disp(sprintf(' analyzing %25s, [dimw, dimx dimy dimz]=[%2.0f %2.0f %2.0f %2.0f]',trs.main_names{imodel},dimw,dimx,dimy,dimz));
+        d=struct;
+        d.dims=[dimw dimx dimy dimz];
+        d.w_orig=w_all(:,1:dimw);
+        d.twx=trs.pre{dim_ptr};
+        d.txy=trs.main_models{imodel}{dim_ptr};
+        d.tyz=trs.post{dim_ptr};
+        d.x_orig=psg_geomodels_apply(d.twx.model_class,d.w_orig,d.twx.transform);
+        d.y_orig=psg_geomodels_apply(d.txy.model_class,d.x_orig,d.txy.transform);
+        d.z_orig=psg_geomodels_apply(d.tyz.model_class,d.y_orig,d.tyz.transform);
+        %composed transforms
+        d.twy=psg_geomodels_compose(d.twx,d.txy);
+        d.txz=psg_geomodels_compose(d.txy,d.tyz);
+        d.twz_x=psg_geomodels_compose(d.twx,d.txz);
+        d.twz_y=psg_geomodels_compose(d.twy,d.tyz);
+        %
+        d.y_from_w=psg_geomodels_apply(d.twy.model_class,d.w_orig,d.twy.transform);
+        d.z_from_x=psg_geomodels_apply(d.txz.model_class,d.x_orig,d.txz.transform);
+        d.z_from_w_via_x=psg_geomodels_apply(d.twz_x.model_class,d.w_orig,d.twz_x.transform);
+        d.z_from_w_via_y=psg_geomodels_apply(d.twz_y.model_class,d.w_orig,d.twz_y.transform);
+        %errors
+        errs.y_from_w(imodel,dim_ptr)=max(abs(d.y_from_w(:)-d.y_orig(:)));
+        errs.z_from_x(imodel,dim_ptr)=max(abs(d.z_from_x(:)-d.z_orig(:)));
+        errs.z_from_w_via_x(imodel,dim_ptr)=max(abs(d.z_from_w_via_x(:)-d.z_orig(:)));
+        errs.z_from_w_via_y(imodel,dim_ptr)=max(abs(d.z_from_w_via_y(:)-d.z_orig(:)));
+        %
+        details{imodel,dim_ptr}=d;
+    end
+end
+return
+end
+
+function transforms=psg_transforms_make(dimlist_in,dimlist_out,model_class,ncuts);
+%make a series of transformations of same class
+transforms=cell(length(dimlist_in),1);
+b_all=1+rand(1);
+T_all=randn(max(dimlist_in),max(dimlist_out),2^ncuts);
+c_all=randn(2^ncuts,max(dimlist_out));
+vcut_all=randn(ncuts,max(dimlist_in));
+vcut_all=vcut_all./repmat(sqrt(sum(vcut_all.^2,2)),1,max(dimlist_in));
+acut_all=randn(1,ncuts);
+p_all=randn(max(dimlist_in),2^ncuts);
+%
+for dim_ptr=1:length(dimlist_in)
+    dim_in=dimlist_in(dim_ptr);
+    dim_out=dimlist_out(dim_ptr);
+    %
+    transforms{dim_ptr}.model_class=model_class;
+    t=struct();
+    switch model_class
+        case 'mean' %as per rs_xform_apply
+            t.b=1;
+            t.T=zeros(dim_in,dim_out);
+            t.c=c_all(1,1:dim_out);
+        case 'procrustes'
+            t.b=1;
+            [gs,gsn]=grmscmdt(T_all(1:dim_in,1:min(dim_in,dim_out),1)); %orthonormalize
+            t.T=[gsn,zeros(dim_in,max(dim_out-dim_in,0))];
+            t.c=c_all(1:dim_out);
+        case 'affine'
+            t.b=b_all;
+            t.T=T_all(1:dim_in,1:dim_out,1);
+            t.c=c_all(1:dim_out);
+        case 'projective'
+            t.b=b_all;
+            t.T=T_all(1:dim_in,1:dim_out,1);
+            t.c=c_all(1:dim_out);
+            t.p=p_all(1:dim_in,1);
+        case 'pwaffine'
+            t.b=b_all;
+            t.T=T_all(1:dim_in,1:dim_out,1:2^ncuts);
+            t.c=c_all(1:2^ncuts,1:dim_out);
+            t.vcut=vcut_all(1:ncuts,1:dim_in);
+            t.acut=acut_all(1:ncuts);
+        case 'pwprojective'
+            t.b=b_all;
+            t.T=T_all(1:dim_in,1:dim_out,1:2^ncuts);
+            t.c=c_all(1:2^ncuts,1:dim_out);
+            t.vcut=vcut_all(1:ncuts,1:dim_in);
+            t.acut=acut_all(1:ncuts);
+            t.p=p_all(1:dim_in,1:2^ncuts);
+    end
+    transforms{dim_ptr}.transform=t;
+end
+return
+end
