@@ -83,18 +83,22 @@ for dim_ptr=1:length(dimlist_w)
         %composed transforms
         d.twy=psg_geomodels_compose(d.twx,d.txy);
         d.txz=psg_geomodels_compose(d.txy,d.tyz);
+        d.y_from_w=psg_geomodels_apply(d.twy.model_class,d.w_orig,d.twy.transform);
+        errs.y_from_w(imodel,dim_ptr)=max(abs(d.y_from_w(:)-d.y_orig(:)));
+        if isfield(d.txz,'model_class')
+            d.z_from_x=psg_geomodels_apply(d.txz.model_class,d.x_orig,d.txz.transform);
+            errs.z_from_x(imodel,dim_ptr)=max(abs(d.z_from_x(:)-d.z_orig(:)));
+        end
+        %errors
+        %compose the composed transforms
         d.twz_x=psg_geomodels_compose(d.twx,d.txz);
         d.twz_y=psg_geomodels_compose(d.twy,d.tyz);
-        %
-        d.y_from_w=psg_geomodels_apply(d.twy.model_class,d.w_orig,d.twy.transform);
-        d.z_from_x=psg_geomodels_apply(d.txz.model_class,d.x_orig,d.txz.transform);
-        d.z_from_w_via_x=psg_geomodels_apply(d.twz_x.model_class,d.w_orig,d.twz_x.transform);
-        d.z_from_w_via_y=psg_geomodels_apply(d.twz_y.model_class,d.w_orig,d.twz_y.transform);
-        %errors
-        errs.y_from_w(imodel,dim_ptr)=max(abs(d.y_from_w(:)-d.y_orig(:)));
-        errs.z_from_x(imodel,dim_ptr)=max(abs(d.z_from_x(:)-d.z_orig(:)));
-        errs.z_from_w_via_x(imodel,dim_ptr)=max(abs(d.z_from_w_via_x(:)-d.z_orig(:)));
-        errs.z_from_w_via_y(imodel,dim_ptr)=max(abs(d.z_from_w_via_y(:)-d.z_orig(:)));
+        if isfield(d.twz_x,'model_class') & isfield(d.twz_y,'model_class')
+            d.z_from_w_via_x=psg_geomodels_apply(d.twz_x.model_class,d.w_orig,d.twz_x.transform);
+            d.z_from_w_via_y=psg_geomodels_apply(d.twz_y.model_class,d.w_orig,d.twz_y.transform);
+            errs.z_from_w_via_x(imodel,dim_ptr)=max(abs(d.z_from_w_via_x(:)-d.z_orig(:)));
+            errs.z_from_w_via_y(imodel,dim_ptr)=max(abs(d.z_from_w_via_y(:)-d.z_orig(:)));
+        end
         %
         details{imodel,dim_ptr}=d;
     end
