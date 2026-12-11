@@ -34,7 +34,7 @@ end
 opts=filldefault(opts,'comp_class','affine');
 opts=filldefault(opts,'if_frozen',1);
 opts=filldefault(opts,'npts',20);
-opts=filldefault(opts,'max_dim',6)
+opts=filldefault(opts,'max_dim',6);
 opts=filldefault(opts,'dimlist_w',1:opts.max_dim);
 opts=filldefault(opts,'dimlist_x',1:opts.max_dim);
 opts=filldefault(opts,'dimlist_y',1:opts.max_dim);

@@ -31,7 +31,7 @@ disp(trs)
 disp('details')
 disp(details)
 fns=fieldnames(errs);
-opts_used
+opts
 for ifn=1:length(fns)
     err_fn=errs.(fns{ifn});
     disp(sprintf('errs for %20s: max is %12.8f',fns{ifn},max(errs.(fns{ifn})(:))));
