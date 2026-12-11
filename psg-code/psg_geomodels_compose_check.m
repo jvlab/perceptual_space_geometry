@@ -1,4 +1,32 @@
 function [errs,trs,details,opts_used]=psg_geomodels_compose_check(opts)
+% [errs,trs,details,opts_used]=psg_geomodels_compose_check(opts) checks composition of geometric transformations
+%   from a set of coordinates w to x to y to z
+% w to x and y to z are specified by the 'comp_class' (typically 'affine' or 'projective')
+% x to y step through all model classes {'mean','procrustes','affine','projective','pwaffine','pwprojective'};
+%  compares w->y with w->x->y, x->z with x->y->z, w->z with w->x->y->z either as with w->y->z or as w->x->z
+% 
+% input:
+%   opts: structure, optional, with optional fields
+%      comp_class: 'affine' (default) or 'projective' or 'procrustes' or 'main'
+%      if_frozen: 1 (default) for frozen random numbers, 0 for new each time, -1 for specific seed
+%      npts: number of points to transform, default is 20
+%      max_dim: maximum dimension, default is 6, can be overridden by dimlist_[w|x|y|z]
+%      dimlist_[w|x|y|z]: list of dimensions for w, x, y, z, defaults to [1:max_dim] (must all have same length)
+%      max_cuts: maximum number of cutplanes forpwaffine and pwprojective
+%      max_range: max absolute value of coordinates and the p-vector for projective transformations
+%  
+% output:
+%   errs: errs.[y_from_x|z_from_x|z_from_w_via_x|z_from_w_via_y] is an array whose rows are the model classes and
+%      whose columns are the max coordinate error for each set of values in dimlist*
+%   trs: structure with fields 
+%      pre{:}: transformation structures (of model class comp_class) for w->x
+%      post{:}: transformation structures (of model class comp_class) for y->z
+%      main_names{:}: model names for x->y, including number of cuts for pwaffine and pwprojective
+%      main_models{imodel}{idimset}: transformation structures for each model and dimension set
+%   details{imodel,idimset}: dimension set, coordinate values, original transformation structures, and composite transformation structures
+%   opts_used: options used
+%
+% See also: PSG_GEOMODELS_COMPOSE, PSG_GEOMODELS_COMPOSE_TEST, PSG_GEOMODELS_APPLY.
 %
 if nargin==0
     opts=struct;
@@ -12,6 +40,7 @@ opts=filldefault(opts,'dimlist_x',1:opts.max_dim);
 opts=filldefault(opts,'dimlist_y',1:opts.max_dim);
 opts=filldefault(opts,'dimlist_z',1:opts.max_dim);
 opts=filldefault(opts,'max_cuts',3);
+opts=filldefault(opts,'max_range',0.5); %maximum range (+/-) for coordinates
 opts_used=opts;
 %
 errs=struct;
@@ -35,10 +64,10 @@ else
 end
 %
 %data
-w_all=randn(npts,max(dimlist_w));
+w_all=opts.max_range*(-1+2*rand(npts,max(dimlist_w)));
 %pre- and post- transforms: always one model class
-trs.pre=psg_transforms_make(dimlist_w,dimlist_x,opts.comp_class,0);
-trs.post=psg_transforms_make(dimlist_y,dimlist_z,opts.comp_class,0);
+trs.pre=psg_transforms_make(dimlist_w,dimlist_x,opts.comp_class,0,opts);
+trs.post=psg_transforms_make(dimlist_y,dimlist_z,opts.comp_class,0,opts);
 %main transform
 model_classes={'mean','procrustes','affine','projective','pwaffine','pwprojective'};
 n_models=length(model_classes)+2*(max_cuts-1);
@@ -56,7 +85,7 @@ for iclass=1:length(model_classes)
         model_string=sprintf('%s, npw=%1.0f',model_classes{iclass},ipw);
         imodel=imodel+1;
         trs.main_names{imodel}=model_string;
-        trs.main_models{imodel}=psg_transforms_make(dimlist_x,dimlist_y,model_classes{iclass},ipw);
+        trs.main_models{imodel}=psg_transforms_make(dimlist_x,dimlist_y,model_classes{iclass},ipw,opts);
     end
 end
 %
@@ -106,7 +135,7 @@ end
 return
 end
 
-function transforms=psg_transforms_make(dimlist_in,dimlist_out,model_class,ncuts);
+function transforms=psg_transforms_make(dimlist_in,dimlist_out,model_class,ncuts,opts)
 %make a series of transformations of same class
 transforms=cell(length(dimlist_in),1);
 b_all=1+rand(1);
@@ -115,7 +144,7 @@ c_all=randn(2^ncuts,max(dimlist_out));
 vcut_all=randn(ncuts,max(dimlist_in));
 vcut_all=vcut_all./repmat(sqrt(sum(vcut_all.^2,2)),1,max(dimlist_in));
 acut_all=randn(1,ncuts);
-p_all=randn(max(dimlist_in),2^ncuts);
+p_all=opts.max_range*(-1+2*rand(max(dimlist_in),2^ncuts));
 %
 for dim_ptr=1:length(dimlist_in)
     dim_in=dimlist_in(dim_ptr);

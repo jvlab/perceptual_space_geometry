@@ -24,18 +24,40 @@ pw_yz=double(contains(tyz.model_class,'pw'));
 if ~pw_xy & ~pw_yz 
     txz=psg_geomodels_compose_nocut(txy,tyz);
 elseif ~pw_xy % post-transform has cutpoints
-    %******************************************************
-    %provisional and incorrect: only consider first segment
-    %******************************************************
     txz=struct;
     tpost=tyz;
-    tpost.model_class=strrep(tyz.model_class,'pw','');
-    tpost.transform.c=tpost.transform.c(1,:);
-    tpost.transform.T=tpost.transform.T(:,:,1);
-    if isfield(tpost.transform,'p')
-        tpost.transform.p=tpost.transform.p(:,1);
+    if contains(txy.model_class,'projective') | contains(tyz.model_class,'projective')
+        txz.model_class='pwprojective';
+    else
+        txz.model_class='pwaffine';
     end
-    txz=psg_geomodels_compose_nocut(txy,tpost);
+    ncuts=length(tyz.transform.acut);
+    %do each cut
+    for iseg=1:2^ncuts
+        tpost=struct;
+        tpost.model_class=strrep(tyz.model_class,'pw','');
+        tpost.transform.b=tyz.transform.b;
+        tpost.transform.T=tyz.transform.T(:,:,iseg);
+        tpost.transform.c(1,:)=tyz.transform.c(iseg,:);
+        if contains(tyz.model_class,'projective')
+            tpost.transform.p=tyz.transform.p(:,iseg);
+        end
+        tcomp=psg_geomodels_compose_nocut(txy,tpost);
+        txz.transform.b=tcomp.transform.b;
+        txz.transform.T(:,:,iseg)=tcomp.transform.T;
+        txz.transform.c(iseg,:)=tcomp.transform.c;
+        if contains(tcomp.model_class,'projective')
+            txz.transform.p(:,iseg)=tcomp.transform.p;
+        end
+    end %segs
+    for icut=1:ncuts
+        %recalculate the cuts
+        txz.transform.vcut(icut,:)=txy.transform.b*txy.transform.T*tyz.transform.vcut(icut,:)';
+        if contains(txy.model_class,'projective') %%not yet working
+            txz.transform.vcut(icut,:)=txz.transform.vcut(icut,:)-tyz.transform.acut(icut)*txy.transform.p';
+        end
+        txz.transform.acut(1,icut)=-txy.transform.c(1,:)*tyz.transform.vcut(icut,:)'+tyz.transform.acut(icut);
+    end
 elseif ~pw_yz % pre-transform has cutpoints
     txz=struct;
     if contains(txy.model_class,'projective') | contains(tyz.model_class,'projective')
@@ -43,9 +65,9 @@ elseif ~pw_yz % pre-transform has cutpoints
     else
         txz.model_class='pwaffine';
     end
+    ncuts=length(txy.transform.acut);
     txz.transform.acut=txy.transform.acut;
     txz.transform.vcut=txy.transform.vcut;
-    ncuts=length(txy.transform.acut);
     %do each cut
     for iseg=1:2^ncuts
         tpre=struct;
