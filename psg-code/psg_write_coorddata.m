@@ -23,6 +23,7 @@ function [opts_used,s_written]=psg_write_coorddata(data_fullname,ds,sout,opts)
 % 25Oct25: added s_written, opts_used.warnings
 % 03Nov25: if_uselocal, for compatibility with rs
 % 04Nov25: stim_labels is a character array
+% 17Dec26: '-v7' option added to save, to match rs software
 %
 % See also:  PSG_READ_COORDDATA, PSG_QFORM2COORD_PROC, PSG_LOCALOPTS, PSG_CONSENSUS_WRITE_UTIL,
 %    PSG_ALIGN_KNIT_DEMO, PSG_COORD_PIPE_PROC.
@@ -79,7 +80,7 @@ for idimptr=1:length(ds)
     end
 end
 dim_string=deblank(dim_string);
-save(data_fullname,'-struct','sout');
+save(data_fullname,'-struct','sout','-v7'); %-v7: Octave's default is a text file that Python cannot read
 s_written=sout;
 if opts.if_log
     disp(sprintf('%s written with %2.0f stimuli and dimensions %s.',data_fullname,nstims,dim_string));
