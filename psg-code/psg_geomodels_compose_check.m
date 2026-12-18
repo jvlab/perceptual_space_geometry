@@ -1,5 +1,5 @@
-function [errs,trs,details,opts_used]=psg_geomodels_compose_check(opts)
-% [errs,trs,details,opts_used]=psg_geomodels_compose_check(opts) checks composition of geometric transformations
+function [errs,trs,details,warnings,opts_used]=psg_geomodels_compose_check(opts)
+% [errs,trs,details,,warnings,opts_used]=psg_geomodels_compose_check(opts) checks composition of geometric transformations
 %   from a set of coordinates w to x to y to z
 % w to x and y to z are specified by the 'comp_class' (typically 'affine' or 'projective')
 % x to y step through all model classes {'mean','procrustes','affine','projective','pwaffine','pwprojective'};
@@ -24,6 +24,7 @@ function [errs,trs,details,opts_used]=psg_geomodels_compose_check(opts)
 %      main_names{:}: model names for x->y, including number of cuts for pwaffine and pwprojective
 %      main_models{imodel}{idimset}: transformation structures for each model and dimension set
 %   details{imodel,idimset}: dimension set, coordinate values, original transformation structures, and composite transformation structures
+%   warnings: error messages
 %   opts_used: options used
 %
 % See also: PSG_GEOMODELS_COMPOSE, PSG_GEOMODELS_COMPOSE_TEST, PSG_GEOMODELS_APPLY.
@@ -43,6 +44,7 @@ opts=filldefault(opts,'max_cuts',3);
 opts=filldefault(opts,'max_range',0.5); %maximum range (+/-) for coordinates
 opts_used=opts;
 %
+warnings=[];
 errs=struct;
 trs=struct;
 comp_class=opts.comp_class;
@@ -110,18 +112,26 @@ for dim_ptr=1:length(dimlist_w)
         d.y_orig=psg_geomodels_apply(d.txy.model_class,d.x_orig,d.txy.transform);
         d.z_orig=psg_geomodels_apply(d.tyz.model_class,d.y_orig,d.tyz.transform);
         %composed transforms
-        d.twy=psg_geomodels_compose(d.twx,d.txy);
-        d.txz=psg_geomodels_compose(d.txy,d.tyz);
-        d.y_from_w=psg_geomodels_apply(d.twy.model_class,d.w_orig,d.twy.transform);
-        errs.y_from_w(imodel,dim_ptr)=max(abs(d.y_from_w(:)-d.y_orig(:)));
+        [d.twy,wmsg]=psg_geomodels_compose(d.twx,d.txy);
+        if ~isempty(wmsg) warnings=strvcat(warnings,cat(2,'dwy      : ',wmsg)); end
+        [d.txz,wmsg]=psg_geomodels_compose(d.txy,d.tyz);
+        if ~isempty(wmsg) warnings=strvcat(warnings,cat(2,'dxz      : ',wmsg)); end
+        %
+        if isfield(d.twy,'model_class')
+            d.y_from_w=psg_geomodels_apply(d.twy.model_class,d.w_orig,d.twy.transform);
+            errs.y_from_w(imodel,dim_ptr)=max(abs(d.y_from_w(:)-d.y_orig(:)));
+        end
         if isfield(d.txz,'model_class')
             d.z_from_x=psg_geomodels_apply(d.txz.model_class,d.x_orig,d.txz.transform);
             errs.z_from_x(imodel,dim_ptr)=max(abs(d.z_from_x(:)-d.z_orig(:)));
         end
         %errors
         %compose the composed transforms
-        d.twz_x=psg_geomodels_compose(d.twx,d.txz);
-        d.twz_y=psg_geomodels_compose(d.twy,d.tyz);
+        [d.twz_x,wmsg]=psg_geomodels_compose(d.twx,d.txz);
+        if ~isempty(wmsg) warnings=strvcat(warnings,cat(2,'dwz_via_x: ',wmsg)); end
+        [d.twz_y,wmsg]=psg_geomodels_compose(d.twy,d.tyz);
+        if ~isempty(wmsg) warnings=strvcat(warnings,cat(2,'dwz_via_y: ',wmsg)); end
+        %
         if isfield(d.twz_x,'model_class') & isfield(d.twz_y,'model_class')
             d.z_from_w_via_x=psg_geomodels_apply(d.twz_x.model_class,d.w_orig,d.twz_x.transform);
             d.z_from_w_via_y=psg_geomodels_apply(d.twz_y.model_class,d.w_orig,d.twz_y.transform);

@@ -1,4 +1,4 @@
-function txz=psg_geomodels_compose(txy,tyz)
+function [txz,wmsg]=psg_geomodels_compose(txy,tyz)
 % txz=psg_geomodels_compose(txy,tyz) composes two transformation structures, with txy applied before tyz
 % inputs:
 %  txy: first transformation structure
@@ -6,6 +6,7 @@ function txz=psg_geomodels_compose(txy,tyz)
 %
 % outputs:
 %  txz: result of applying txy and then tyz
+%  wmsg: warning message (empty if no warnings)
 %
 % transformation structures have fields
 %   model_class: one of {'mean','procrustes','affine','projective','pwaffine','pwprojective'}
@@ -16,11 +17,28 @@ function txz=psg_geomodels_compose(txy,tyz)
 % See also:  PSG_GEOMODELS_APPLY, PSG_GEOMODELS_COMPOSE_TEST, PSG_GFEOMODELS_COMPOSE_CHECK.
 %
 txz=struct;
+wmsg=[];
 if ~isfield(txy,'model_class') | ~isfield(tyz,'model_class')
     return
 end
 pw_xy=double(contains(txy.model_class,'pw'));
 pw_yz=double(contains(tyz.model_class,'pw'));
+if pw_xy & pw_yz %both transforms have cutpoints
+    wmsg='cannot compose two transforms that each have cutpoints; ignoring cutpoints of second transform';
+    %remove cutponts from tyz
+    tyz.model_class=strrep(tyz.model_class,'pw','');
+    tyz.transform.b=tyz.transform.b;
+    if size(tyz.transform.T,3)>1
+        tyz.transform.T=tyz.transform.T(:,:,1);
+        tyz.transform.c=tyz.transform.c(1,1);
+        tyz.transform=rmfield(tyz.transform,'acut');
+        tyz.transform=rmfield(tyz.transform,'vcut');
+    end
+    if isfield(tyz.transform,'p')
+        tyz.transform.p=tyz.transform.p(:,1);
+    end
+    pw_yz=0;
+end
 if ~pw_xy & ~pw_yz 
     txz=psg_geomodels_compose_nocut(txy,tyz);
 elseif ~pw_xy % post-transform has cutpoints
@@ -86,8 +104,6 @@ elseif ~pw_yz % pre-transform has cutpoints
             txz.transform.p(:,iseg)=tcomp.transform.p;
         end
     end
-else %both transforms have cutpoints
-    warning(' cannot compose two transforms that each have cutpoints');
 end
 return
 end

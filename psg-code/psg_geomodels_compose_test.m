@@ -24,7 +24,7 @@ opts.dimlist_y=dimlist_y;
 opts.dimlist_z=dimlist_z;
 opts.max_range=max_range;
 %
-[errs,trs,details,opts_used]=psg_geomodels_compose_check(opts);
+[errs,trs,details,warnings,opts_used]=psg_geomodels_compose_check(opts);
 %
 disp('trs')
 disp(trs)
@@ -39,3 +39,4 @@ for ifn=1:length(fns)
         disp(err_fn);
     end
 end
+disp(sprintf('warnings: %4.0f',size(warnings,1)));
