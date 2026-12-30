@@ -1,4 +1,4 @@
-% Demos, pilots, etc for projective space geometry by J. Victor
+% Demos, pilots, etc for perceptual space geometry by J. Victor
 %
 % Texture demos
 %   btc_extremes_demo: demonstrate extremes of theta-pair textures
